@@ -4,6 +4,8 @@ import 'screens/instant_tab.dart';
 import 'screens/recent_tab.dart';
 import 'screens/schedule_tab.dart';
 import 'screens/settings_tab.dart';
+import 'services/preset_repository.dart';
+import 'services/tts_controller.dart';
 
 const _amber = Color(0xFFF59E0B);
 
@@ -29,14 +31,6 @@ class CafeNoticeApp extends StatelessWidget {
   }
 }
 
-class _TabSpec {
-  final String label;
-  final IconData icon;
-  final Widget page;
-
-  const _TabSpec(this.label, this.icon, this.page);
-}
-
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -46,27 +40,104 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final TtsController _tts = TtsController();
+  final PresetRepository _presets = PresetRepository();
+  List<String> _recentLog = [];
 
-  static const _tabs = [
-    _TabSpec('즉시 재생', Icons.play_arrow_rounded, InstantTab()),
-    _TabSpec('최근 재생', Icons.history_rounded, RecentTab()),
-    _TabSpec('자동 재생', Icons.schedule_rounded, ScheduleTab()),
-    _TabSpec('설정', Icons.settings_rounded, SettingsTab()),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _presets.load();
+  }
+
+  @override
+  void dispose() {
+    _tts.dispose();
+    _presets.dispose();
+    super.dispose();
+  }
+
+  void _addToRecent(String text) {
+    setState(() {
+      _recentLog = [text, ..._recentLog.where((m) => m != text)]
+          .take(5)
+          .toList();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('안내방송')),
-      body: _tabs[_index].page,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(icon: Icon(t.icon), label: t.label),
-        ],
-      ),
+    final tabs = [
+      (label: '즉시 재생', icon: Icons.play_arrow_rounded),
+      (label: '최근 재생', icon: Icons.history_rounded),
+      (label: '자동 재생', icon: Icons.schedule_rounded),
+      (label: '설정', icon: Icons.settings_rounded),
+    ];
+    final pages = [
+      InstantTab(tts: _tts, presets: _presets, onAddRecent: _addToRecent),
+      const RecentTab(),
+      const ScheduleTab(),
+      const SettingsTab(),
+    ];
+
+    return ListenableBuilder(
+      listenable: _tts,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('안내방송'),
+            actions: [
+              if (_tts.isSpeaking)
+                TextButton(
+                  onPressed: _tts.stop,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('정지'),
+                ),
+            ],
+          ),
+          body: Stack(
+            children: [
+              pages[_index],
+              if (_tts.isSpeaking)
+                Positioned(
+                  bottom: 16,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _amber,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 8),
+                        ],
+                      ),
+                      child: const Text(
+                        '🔊 재생 중...',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              for (final t in tabs)
+                NavigationDestination(icon: Icon(t.icon), label: t.label),
+            ],
+          ),
+        );
+      },
     );
   }
 }
