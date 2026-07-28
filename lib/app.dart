@@ -5,6 +5,7 @@ import 'screens/recent_tab.dart';
 import 'screens/schedule_tab.dart';
 import 'screens/settings_tab.dart';
 import 'services/preset_repository.dart';
+import 'services/schedule_repository.dart';
 import 'services/tts_controller.dart';
 
 const _amber = Color(0xFFF59E0B);
@@ -42,18 +43,24 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   final TtsController _tts = TtsController();
   final PresetRepository _presets = PresetRepository();
+  late final ScheduleRepository _schedules = ScheduleRepository(
+    speak: _tts.speak,
+  );
   List<String> _recentLog = [];
 
   @override
   void initState() {
     super.initState();
     _presets.load();
+    _schedules.load();
+    _schedules.startTimer();
   }
 
   @override
   void dispose() {
     _tts.dispose();
     _presets.dispose();
+    _schedules.dispose();
     super.dispose();
   }
 
@@ -76,7 +83,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = [
       InstantTab(tts: _tts, presets: _presets, onAddRecent: _addToRecent),
       const RecentTab(),
-      const ScheduleTab(),
+      ScheduleTab(schedules: _schedules, presets: _presets),
       const SettingsTab(),
     ];
 
