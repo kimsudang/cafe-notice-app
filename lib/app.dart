@@ -51,6 +51,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    _tts.configureAudioSession();
     _presets.load();
     _schedules.load();
     _schedules.startTimer();
@@ -82,9 +83,9 @@ class _HomeShellState extends State<HomeShell> {
     ];
     final pages = [
       InstantTab(tts: _tts, presets: _presets, onAddRecent: _addToRecent),
-      const RecentTab(),
+      RecentTab(recentLog: _recentLog, tts: _tts, onAddRecent: _addToRecent),
       ScheduleTab(schedules: _schedules, presets: _presets),
-      const SettingsTab(),
+      SettingsTab(tts: _tts, presets: _presets),
     ];
 
     return ListenableBuilder(
