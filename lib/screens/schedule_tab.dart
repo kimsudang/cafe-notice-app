@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../services/preset_repository.dart';
 import '../services/schedule_repository.dart';
 import '../types.dart';
+import '../widgets/load_error.dart';
 
 const _amber = Color(0xFFF59E0B);
 const _border = Color(0xFFE5E7EB);
@@ -117,6 +118,11 @@ class _ScheduleTabState extends State<ScheduleTab> {
                   padding: EdgeInsets.symmetric(vertical: 48),
                   child: Center(child: CircularProgressIndicator()),
                 )
+              else if (repo.loadFailed)
+                LoadError(
+                  message: '스케줄을 불러오지 못했습니다.\n네트워크 연결을 확인해주세요.',
+                  onRetry: repo.load,
+                )
               else if (repo.schedules.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 48),
@@ -206,6 +212,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
           ),
           if (_selectedPreset == null) ...[
             const SizedBox(height: 8),
+            // 조합 중 setState로 필드를 다시 만들면 한글 입력이 끊긴다.
             TextField(
               controller: _customMessageController,
               decoration: const InputDecoration(
@@ -216,7 +223,6 @@ class _ScheduleTabState extends State<ScheduleTab> {
                   vertical: 12,
                 ),
               ),
-              onChanged: (_) => setState(() {}),
             ),
           ],
           const SizedBox(height: 16),
@@ -242,16 +248,21 @@ class _ScheduleTabState extends State<ScheduleTab> {
             ],
           ),
           const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: (_message.isEmpty || _days.isEmpty) ? null : _handleAdd,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _amber,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            child: const Text(
-              '스케줄 저장',
-              style: TextStyle(fontWeight: FontWeight.w600),
+          ValueListenableBuilder(
+            valueListenable: _customMessageController,
+            builder: (context, _, _) => ElevatedButton(
+              onPressed: (_message.isEmpty || _days.isEmpty)
+                  ? null
+                  : _handleAdd,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _amber,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: const Text(
+                '스케줄 저장',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ],

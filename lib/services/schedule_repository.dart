@@ -15,6 +15,7 @@ class ScheduleRepository extends ChangeNotifier {
 
   List<Schedule> schedules = [];
   bool loading = true;
+  bool loadFailed = false;
 
   Timer? _timer;
   final Set<String> _spokenThisMinute = {};
@@ -23,6 +24,9 @@ class ScheduleRepository extends ChangeNotifier {
   ScheduleRepository({required this.speak});
 
   Future<void> load() async {
+    loading = true;
+    loadFailed = false;
+    notifyListeners();
     try {
       final data = await supabase
           .from('schedules')
@@ -33,6 +37,7 @@ class ScheduleRepository extends ChangeNotifier {
           .toList();
     } catch (e) {
       debugPrint('ScheduleRepository.load failed: $e');
+      loadFailed = true;
     } finally {
       loading = false;
       notifyListeners();

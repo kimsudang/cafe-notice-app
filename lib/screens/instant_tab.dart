@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../constants.dart';
 import '../services/preset_repository.dart';
 import '../services/tts_controller.dart';
+import '../widgets/load_error.dart';
 
 const _amber = Color(0xFFF59E0B);
 const _border = Color(0xFFE5E7EB);
@@ -59,9 +60,6 @@ class _InstantTabState extends State<InstantTab> {
         final isSpeaking = widget.tts.isSpeaking;
         final presetMessages = widget.presets.presetMessages.take(4).toList();
         final template = kTemplates[_templateIndex];
-        final previewText = _templateVarController.text.isEmpty
-            ? template.template
-            : template.build(_templateVarController.text);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -74,6 +72,11 @@ class _InstantTabState extends State<InstantTab> {
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator()),
+                )
+              else if (widget.presets.loadFailed)
+                LoadError(
+                  message: '기본 문장을 불러오지 못했습니다.\n네트워크 연결을 확인해주세요.',
+                  onRetry: widget.presets.load,
                 )
               else if (presetMessages.isEmpty)
                 const Padding(
@@ -131,6 +134,9 @@ class _InstantTabState extends State<InstantTab> {
                       },
                     ),
                     const SizedBox(height: 12),
+                    // 한글은 IME 조합(ㅇ→아→안)을 거친다. 조합 중 setState로 이 필드를
+                    // 다시 만들면 조합이 끊겨 한글이 입력되지 않으므로, 필드 자체는
+                    // 그대로 두고 텍스트에 의존하는 부분만 아래에서 다시 그린다.
                     TextField(
                       controller: _templateVarController,
                       keyboardType:
@@ -140,7 +146,7 @@ class _InstantTabState extends State<InstantTab> {
                       inputFormatters:
                           template.inputType == TemplateInputType.number
                           ? [FilteringTextInputFormatter.digitsOnly]
-                          : [FilteringTextInputFormatter.deny(RegExp(r'\d'))],
+                          : null,
                       decoration: InputDecoration(
                         border: const OutlineInputBorder(),
                         hintText: template.inputType == TemplateInputType.number
@@ -151,15 +157,30 @@ class _InstantTabState extends State<InstantTab> {
                           vertical: 8,
                         ),
                       ),
-                      onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 8),
-                    Text(previewText, style: const TextStyle(color: Colors.grey)),
-                    const SizedBox(height: 12),
-                    _PlayButton(
-                      enabled:
-                          !isSpeaking && _templateVarController.text.trim().isNotEmpty,
-                      onPressed: () => _playCustom(previewText),
+                    ValueListenableBuilder(
+                      valueListenable: _templateVarController,
+                      builder: (context, value, _) {
+                        final preview = value.text.isEmpty
+                            ? template.template
+                            : template.build(value.text);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              preview,
+                              style: const TextStyle(color: Colors.grey),
+                            ),
+                            const SizedBox(height: 12),
+                            _PlayButton(
+                              enabled:
+                                  !isSpeaking && value.text.trim().isNotEmpty,
+                              onPressed: () => _playCustom(preview),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -178,13 +199,14 @@ class _InstantTabState extends State<InstantTab> {
                         border: OutlineInputBorder(),
                         hintText: '재생할 문장을 입력하세요.',
                       ),
-                      onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 12),
-                    _PlayButton(
-                      enabled:
-                          !isSpeaking && _freeTextController.text.trim().isNotEmpty,
-                      onPressed: () => _playCustom(_freeTextController.text),
+                    ValueListenableBuilder(
+                      valueListenable: _freeTextController,
+                      builder: (context, value, _) => _PlayButton(
+                        enabled: !isSpeaking && value.text.trim().isNotEmpty,
+                        onPressed: () => _playCustom(value.text),
+                      ),
                     ),
                   ],
                 ),

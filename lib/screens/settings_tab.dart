@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../constants.dart';
 import '../services/preset_repository.dart';
 import '../services/tts_controller.dart';
+import '../widgets/load_error.dart';
 
 const _amber = Color(0xFFF59E0B);
 const _border = Color(0xFFE5E7EB);
@@ -63,6 +64,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     if (items.length < kMaxPresetMessages)
                       Row(
                         children: [
+                          // 조합 중 setState로 필드를 다시 만들면 한글 입력이 끊긴다.
                           Expanded(
                             child: TextField(
                               controller: _newPhraseController,
@@ -74,25 +76,26 @@ class _SettingsTabState extends State<SettingsTab> {
                                   vertical: 12,
                                 ),
                               ),
-                              onChanged: (_) => setState(() {}),
                               onSubmitted: (_) => _handleAdd(),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          ElevatedButton(
-                            onPressed:
-                                _newPhraseController.text.trim().isEmpty
-                                ? null
-                                : _handleAdd,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _amber,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 16,
+                          ValueListenableBuilder(
+                            valueListenable: _newPhraseController,
+                            builder: (context, value, _) => ElevatedButton(
+                              onPressed: value.text.trim().isEmpty
+                                  ? null
+                                  : _handleAdd,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _amber,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 16,
+                                ),
                               ),
+                              child: const Text('추가'),
                             ),
-                            child: const Text('추가'),
                           ),
                         ],
                       )
@@ -113,6 +116,11 @@ class _SettingsTabState extends State<SettingsTab> {
                     const SizedBox(height: 12),
                     if (widget.presets.loading)
                       const Center(child: CircularProgressIndicator())
+                    else if (widget.presets.loadFailed)
+                      LoadError(
+                        message: '문구를 불러오지 못했습니다.\n네트워크 연결을 확인해주세요.',
+                        onRetry: widget.presets.load,
+                      )
                     else if (items.isEmpty)
                       const Center(
                         child: Padding(

@@ -27,6 +27,7 @@ class _PresetRow {
 class PresetRepository extends ChangeNotifier {
   List<_PresetRow> _rows = [];
   bool loading = true;
+  bool loadFailed = false;
 
   List<String> get presetMessages => _rows.map((r) => r.message).toList();
 
@@ -34,6 +35,9 @@ class PresetRepository extends ChangeNotifier {
       _rows.map((r) => PresetItem(id: r.id, message: r.message)).toList();
 
   Future<void> load() async {
+    loading = true;
+    loadFailed = false;
+    notifyListeners();
     try {
       final data = await supabase
           .from('preset_messages')
@@ -61,6 +65,7 @@ class PresetRepository extends ChangeNotifier {
       _rows = rows;
     } catch (e) {
       debugPrint('PresetRepository.load failed: $e');
+      loadFailed = true;
     } finally {
       loading = false;
       notifyListeners();
